@@ -1,0 +1,215 @@
+{
+ "benchmark": {
+  "motion": {
+   "acc": 0.886,
+   "auc": 0.927,
+   "f1": 0.801,
+   "precision": 0.789,
+   "recall": 0.813,
+   "n": 3816
+  },
+  "motion+scene": {
+   "acc": 0.897,
+   "auc": 0.953,
+   "f1": 0.823,
+   "precision": 0.798,
+   "recall": 0.85,
+   "n": 3816
+  },
+  "motion+cues": {
+   "acc": 0.889,
+   "auc": 0.935,
+   "f1": 0.798,
+   "precision": 0.814,
+   "recall": 0.784,
+   "n": 3816
+  },
+  "all": {
+   "acc": 0.904,
+   "auc": 0.958,
+   "f1": 0.837,
+   "precision": 0.805,
+   "recall": 0.872,
+   "n": 3816
+  },
+  "reference: all + vehicle speed": {
+   "acc": 0.917,
+   "auc": 0.975,
+   "f1": 0.858,
+   "precision": 0.831,
+   "recall": 0.886,
+   "n": 3816
+  },
+  "reference: vehicle speed only": {
+   "acc": 0.88,
+   "auc": 0.923,
+   "f1": 0.796,
+   "precision": 0.76,
+   "recall": 0.836,
+   "n": 3816
+  }
+ },
+ "protocol": "obs 16 frames (0.5 s), event 30-60 frames (1-2 s) ahead; PIE train sets 01,02,04,05,06, test set 03",
+ "jaad_zero_shot_pie_model": {
+  "acc": 0.621,
+  "auc": 0.703,
+  "f1": 0.693,
+  "precision": 0.861,
+  "recall": 0.58,
+  "n": 4689
+ },
+ "importance": [
+  [
+   "v_lat_in",
+   0.0484
+  ],
+  [
+   "light_red",
+   0.0366
+  ],
+  [
+   "loom",
+   0.02
+  ],
+  [
+   "designated",
+   0.0083
+  ],
+  [
+   "cx_off",
+   0.0071
+  ],
+  [
+   "jitter",
+   0.007
+  ],
+  [
+   "lanes",
+   0.0068
+  ],
+  [
+   "walk_frac",
+   0.0067
+  ],
+  [
+   "signal",
+   0.0026
+  ],
+  [
+   "h",
+   0.0025
+  ],
+  [
+   "dist_m",
+   0.002
+  ],
+  [
+   "v_y",
+   0.0018
+  ],
+  [
+   "light_green",
+   0.0018
+  ],
+  [
+   "aspect",
+   0.0011
+  ],
+  [
+   "occl",
+   0.0011
+  ],
+  [
+   "walk_last",
+   0.0004
+  ],
+  [
+   "cy",
+   0.0003
+  ],
+  [
+   "intersection",
+   0.0001
+  ],
+  [
+   "two_way",
+   0.0001
+  ],
+  [
+   "ped_sign",
+   0.0
+  ],
+  [
+   "look_last",
+   0.0
+  ],
+  [
+   "start_walk",
+   0.0
+  ],
+  [
+   "gesture",
+   0.0
+  ],
+  [
+   "crosswalk",
+   -0.0001
+  ],
+  [
+   "look_frac",
+   -0.0001
+  ]
+ ],
+ "combined": {
+  "PIE test": {
+   "acc": 0.908,
+   "auc": 0.966,
+   "f1": 0.843,
+   "precision": 0.815,
+   "recall": 0.872,
+   "n": 3816
+  },
+  "JAAD test": {
+   "acc": 0.746,
+   "auc": 0.779,
+   "f1": 0.819,
+   "precision": 0.751,
+   "recall": 0.9,
+   "n": 2094
+  }
+ },
+ "horizon": {
+  "0.5-1.0s": {
+   "acc": 0.947,
+   "auc": 0.986,
+   "f1": 0.908,
+   "precision": 0.887,
+   "recall": 0.931,
+   "n": 1908
+  },
+  "1.0-1.5s": {
+   "acc": 0.919,
+   "auc": 0.97,
+   "f1": 0.862,
+   "precision": 0.83,
+   "recall": 0.898,
+   "n": 1908
+  },
+  "1.5-2.0s": {
+   "acc": 0.891,
+   "auc": 0.953,
+   "f1": 0.811,
+   "precision": 0.791,
+   "recall": 0.832,
+   "n": 1908
+  },
+  "2.0-3.0s": {
+   "acc": 0.861,
+   "auc": 0.928,
+   "f1": 0.754,
+   "precision": 0.75,
+   "recall": 0.757,
+   "n": 3613
+  }
+ }
+}

@@ -1,0 +1,8 @@
+data/PIE/
+data/JAAD/
+data/JAAD_clips/
+outputs/demo/*.mp4
+!outputs/demo/*_clip.mp4
+__pycache__/
+*.pyc
+.pytest_cache/
