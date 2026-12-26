@@ -1,0 +1,227 @@
+% CrossCast - Road Safety Hackathon 2027, Card 04 (Pitch Deck)
+% Build: latexmk -pdf -outdir=../docs/pdf pitch_deck.tex
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.95]{helvet}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\graphicspath{{figures/}{../docs/img/}}
+
+\definecolor{ink}{HTML}{1C1C1C}
+\definecolor{accent}{HTML}{C8352B}
+\definecolor{muted}{HTML}{666666}
+\definecolor{paper}{HTML}{F7F5F2}
+\setbeamercolor{background canvas}{bg=paper}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{block title}{fg=accent,bg=paper}
+\setbeamercolor{block body}{bg=paper}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\small$\blacktriangleright$}
+\setbeamertemplate{frametitle}{%
+  \vspace{0.35cm}{\usebeamercolor[fg]{structure}\scriptsize\bfseries\MakeUppercase{\insertsectionhead}}\par
+  \vspace{0.1cm}\insertframetitle\par\vspace{0.1cm}}
+\setbeamertemplate{footline}{%
+  \hspace{0.45cm}{\color{muted}\tiny CrossCast \textperiodcentered{} Road Safety Hackathon 2027 \textperiodcentered{} Theme: protecting two-wheeler riders and pedestrians}%
+  \hfill{\color{muted}\tiny\insertframenumber/\inserttotalframenumber}\hspace{0.45cm}\vspace{0.3cm}}
+\setlength{\leftmargini}{1.1em}
+\renewcommand{\arraystretch}{1.22}
+
+\newcommand{\fnote}[1]{{\color{muted}\scriptsize #1}}
+\newcommand{\stat}[2]{{\color{accent}\fontsize{19}{21}\selectfont\bfseries #1}\\[-0.2ex]{\color{muted}\footnotesize #2}\par\medskip}
+
+\begin{document}
+
+% 1 ---------------------------------------------------------------
+\section{CrossCast}
+{\setbeamercolor{background canvas}{bg=ink}\setbeamercolor{normal text}{fg=paper}\usebeamercolor[fg]{normal text}
+\begin{frame}[plain]
+\vspace{0.6cm}
+{\color{accent}\scriptsize\bfseries CROSSCAST}\par\vspace{0.4cm}
+{\fontsize{22}{27}\selectfont\bfseries Predicting a pedestrian's crossing\\1--2 seconds before it happens\par}
+\vspace{0.6cm}
+{\color{paper!70!ink}\small From half a second of dashcam video, CrossCast estimates the probability that a person at the\\
+roadside will step in front of the vehicle, and warns the driver while there is still time to stop.\par}
+\vfill
+{\color{paper!60!ink}\footnotesize 1 Novelty \textperiodcentered{} 2 Solution \textperiodcentered{} 3 Current stage \textperiodcentered{} 4 Impact \textperiodcentered{} 5 Feasibility \textperiodcentered{} 6 Scalability \textperiodcentered{} 7 Team \textperiodcentered{} 8 Roadmap}\par
+\vspace{0.2cm}{\color{paper!60!ink}\scriptsize Annaamalai, B.Arch, IIT Kharagpur \textperiodcentered{} github.com/annaamalaitv/CrossCast}
+\vspace{0.2cm}
+\end{frame}}
+
+% 2 ---------------------------------------------------------------
+\section{1 \textperiodcentered{} Novelty}
+\begin{frame}{Current systems react to a pedestrian in the path; CrossCast predicts the step before it happens}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Current driver assistance} & \textbf{CrossCast} \\
+\midrule
+Trigger & pedestrian already in the vehicle's path & signs that precede the crossing: motion, scene, attention \\
+Warning time & often below the 1.5\,s reaction time & \alert{1--2\,s before the person steps out} \\
+Hardware & radar, stereo or LiDAR in new cars & one forward camera (dashcam or phone), laptop-class CPU \\
+Traffic & tuned for right-hand, structured traffic & mirror-invariant features; rider filter for Indian two-wheelers \\
+Driver's reaction & vehicle speed used as an input & speed excluded from prediction (it encodes the driver's own reaction) \\
+\bottomrule
+\end{tabularx}
+\vspace{0.3cm}
+
+\small Pedestrians were 20.6\% of India's road deaths in 2024. Most are struck where there is no controlled crossing.
+\end{frame}
+
+% 3 ---------------------------------------------------------------
+\section{2 \textperiodcentered{} Solution}
+\begin{frame}{The decision to cross is not visible, but its precursors are}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Group} & \textbf{Features (0.5\,s window)} \\
+\midrule
+Motion & towards the road centre; looming; position; jitter \\
+Distance & $d = f\,h_{\mathrm{p}}/h_{\mathrm{px}}$ from box height \\
+Scene & crosswalk, sign, light colour; junction, signal, lanes (map) \\
+Attention & looking at the vehicle; walking; starting to walk; gesture \\
+\bottomrule
+\end{tabularx}
+\vspace{0.25cm}
+
+\textbf{Pipeline.} YOLO11n-pose + ByteTrack $\rightarrow$ 28 features $\rightarrow$ gradient-boosted trees $\rightarrow$ $P(\text{cross in 1--2\,s})$. Warning if $P \geq 0.8$ for 0.5\,s and time to reach $d/v \leq 3$\,s.
+\column{0.46\textwidth}
+\includegraphics[width=\linewidth]{importance.png}
+\fnote{Labels: whether the person actually crossed (PIE, JAAD).}
+\end{columns}
+\end{frame}
+
+% 4 ---------------------------------------------------------------
+\section{3 \textperiodcentered{} Current stage}
+\begin{frame}{Working prototype: trained, tested and running on real video}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\includegraphics[width=\linewidth]{demo_jaad.png}
+\fnote{Live pipeline on a JAAD test clip: box colour follows $P$; banner shows the warning.}
+\column{0.42\textwidth}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Module} & \textbf{Status} \\
+\midrule
+Training & PIE (1,842 pedestrians) + JAAD (686) \\
+Live pipeline & pose, tracker, keypoint cues, rider filter, traffic-light colour \\
+End-to-end test & 40 unseen JAAD clips: AUC 0.782; 42\% of crossers warned $\geq$1\,s ahead, 19\% false alarms \\
+India & runs on a Chennai ride video, untrained \\
+Code & open source; 8 tests pass \\
+\bottomrule
+\end{tabularx}
+\end{columns}
+\end{frame}
+
+% 5 ---------------------------------------------------------------
+\section{Results}
+\begin{frame}{AUC 0.958 on the PIE benchmark, 1--2\,s ahead}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\includegraphics[width=\linewidth]{ablation.png}
+\column{0.47\textwidth}
+\includegraphics[width=\linewidth]{horizon.png}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Y ccc@{}}
+\toprule
+Train $\rightarrow$ test & Acc & AUC & F1 \\
+\midrule
+PIE+JAAD $\rightarrow$ PIE & 0.908 & 0.966 & 0.843 \\
+PIE+JAAD $\rightarrow$ JAAD & 0.746 & 0.779 & 0.819 \\
+\bottomrule
+\end{tabularx}
+\fnote{Published JAAD-behaviour results: AUC 0.54--0.70 (inputs differ).}
+\end{columns}
+\end{frame}
+
+% 6 ---------------------------------------------------------------
+\section{4 \textperiodcentered{} Road safety impact}
+\begin{frame}{A 1.5\,s warning returns the reaction time that is otherwise lost}
+\begin{columns}[T,onlytextwidth]
+\column{0.38\textwidth}
+\stat{16.7\,m}{covered in 1.5\,s at 40\,km/h, close to the braking distance}
+\stat{3.0\,s}{median warning lead on real video (JAAD, end to end)}
+\stat{42\% / 19\%}{crossers warned $\geq$1\,s ahead / false alarms on kerbside non-crossers}
+\column{0.58\textwidth}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+\toprule
+\textbf{Indicator} & \textbf{Measured by} \\
+\midrule
+Crossers warned $\geq$1\,s ahead & labelled video (done on JAAD) \\
+Median lead time & labelled video \\
+False alarms per hour & logged warnings on fleet runs \\
+Harsh braking and near-misses per 1,000\,km & equipped vs unequipped vehicles \\
+Mid-block crossing hotspots & aggregated warning locations \\
+\bottomrule
+\end{tabularx}
+\end{columns}
+\end{frame}
+
+% 7 ---------------------------------------------------------------
+\section{5 \textperiodcentered{} Feasibility and adoption}
+\begin{frame}{Deployable on cameras that fleets already carry}
+\begin{columns}[T,onlytextwidth]
+\column{0.31\textwidth}
+\begin{block}{Users}\footnotesize State transport buses (e.g.\ MTC Chennai), delivery and ride-hailing fleets, dashcam makers, driver-assistance suppliers.\end{block}
+\column{0.31\textwidth}
+\begin{block}{Cost}\footnotesize Open-source software; CPU inference; a forward camera or phone. No vehicle bus connection, radar or LiDAR.\end{block}
+\column{0.31\textwidth}
+\begin{block}{Pilot}\footnotesize One bus route, warnings logged but not shown for two weeks to measure lead time and false alarms, then shown to drivers.\end{block}
+\end{columns}
+\vspace{0.5cm}
+\small The training data come from Canada, the US and Europe. Retraining on IDD-PeD (Indian roads, IIIT Hyderabad, 2025) precedes the pilot.
+\end{frame}
+
+% 8 ---------------------------------------------------------------
+\section{6 \textperiodcentered{} Scalability}
+\begin{frame}{One model for any road with a camera}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Step} & \textbf{Scope} \\
+\midrule
+Vehicles & any forward camera; phone app for two- and three-wheeler fleets \\
+Roads & city streets, bypasses and highways through towns \\
+Countries & mirror-invariant features; trained across 2 datasets and several countries \\
+Authorities & warning maps show where people cross without a crossing \\
+\bottomrule
+\end{tabularx}
+\column{0.46\textwidth}
+\includegraphics[width=\linewidth]{demo_ride.png}
+\fnote{Untrained run on a Chennai arterial road (own footage).}
+\end{columns}
+\end{frame}
+
+% 9 ---------------------------------------------------------------
+\section{7 \textperiodcentered{} Team \textperiodcentered{} 8 \textperiodcentered{} Roadmap}
+\begin{frame}{Team and roadmap}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+\begin{block}{Team}\footnotesize \textbf{Annaamalai}, B.Arch, IIT Kharagpur; micro-specialisation in AI and Applications. Problem formulation, feature design, training and evaluation, live pipeline.\end{block}
+\column{0.54\textwidth}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Now} & Prototype trained on PIE and JAAD; end-to-end AUC 0.78 on unseen video \\
+\textbf{3 months} & Retrain on IDD-PeD; night footage; phone app \\
+\textbf{6 months} & Silent pilot on one bus route; then driver-facing warnings \\
+\textbf{Support} & IDD-PeD access; a fleet partner; a CoERS mentor \\
+\bottomrule
+\end{tabularx}
+\end{columns}
+\end{frame}
+
+\end{document}

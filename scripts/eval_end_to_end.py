@@ -36,7 +36,7 @@ def run_clip(path, vid, db, thr, step=2):
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     W, H = int(cap.get(3)), int(cap.get(4))
     sx, sy = W / v["width"], H / v["height"]
-    cc = CrossCast(fps / step, (W, H), ctx, speed_kmh=20.0, thr=thr)
+    cc = CrossCast(fps / step, (W, H), ctx, speed_kmh=20.0, thr=thr, pose_imgsz=960, local_riders=False)
     probs = {p: {} for p in peds}                        # ped -> frame -> P
     f = 0
     while True:
@@ -59,14 +59,17 @@ def run_clip(path, vid, db, thr, step=2):
     for pid, pa in peds.items():
         a = pa["attributes"]
         crosses = a["crossing"] == 1
-        event = a["crossing_point"] if crosses and a["crossing_point"] in pa["frames"] else pa["frames"][-1]
+        if crosses and a["crossing_point"] not in pa["frames"]:
+            continue                      # already crossing when the clip starts: no onset to predict
+        event = a["crossing_point"] if crosses else pa["frames"][-1]
         before = {k: p for k, p in probs[pid].items() if k < event}
         if not before:
             continue
         hits = sorted(k for k, p in before.items() if p >= thr)
         out.append(dict(video=vid, ped=pid, crosses=bool(crosses), frames_seen=len(before),
                         warned=bool(hits), lead_s=round((event - hits[0]) / fps, 2) if hits else None,
-                        max_p=round(max(before.values()), 3)))
+                        max_p=round(max(before.values()), 3), event=event, fps=fps,
+                        series=[[k, round(p, 3)] for k, p in sorted(before.items())]))
     return out
 
 
@@ -74,11 +77,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--clips", default=os.path.join(ROOT, "data", "JAAD_clips"))
     ap.add_argument("--thr", type=float, default=0.5)
-    ap.add_argument("--step", type=int, default=2, help="process every n-th frame")
+    ap.add_argument("--step", type=int, default=3, help="process every n-th frame")
+    ap.add_argument("--max-clips", type=int, default=0, help="0 = all clips in the folder")
+    ap.add_argument("--shard", default="0/1", help="i/n: process every n-th clip starting at i")
+    ap.add_argument("--out", default=os.path.join(ROOT, "outputs", "end_to_end_jaad.json"))
     a = ap.parse_args()
     db = pickle.load(open(os.path.join(ROOT, "data", "JAAD", "data_cache", "jaad_database.pkl"), "rb"))
     rows = []
-    for path in sorted(glob.glob(os.path.join(a.clips, "video_*.mp4"))):
+    paths = sorted(glob.glob(os.path.join(a.clips, "video_*.mp4")))
+    if a.max_clips:
+        paths = paths[: a.max_clips]
+    i, n = map(int, a.shard.split("/"))
+    paths = paths[i::n]
+    for path in paths:
         vid = os.path.splitext(os.path.basename(path))[0]
         r = run_clip(path, vid, db, a.thr, a.step)
         rows += r
@@ -91,7 +102,7 @@ def main():
         crossers_warned_1s_ahead=sum(1 for r in cr if r["warned"] and r["lead_s"] >= 1.0),
         median_lead_s=round(float(np.median(leads)), 2) if leads else None,
         non_crossers_false_alarm=sum(r["warned"] for r in nc), threshold=a.thr)
-    json.dump(dict(summary=summary, pedestrians=rows), open(os.path.join(ROOT, "outputs", "end_to_end_jaad.json"), "w"), indent=1)
+    json.dump(dict(summary=summary, pedestrians=rows), open(a.out, "w"), indent=1)
     print(json.dumps(summary, indent=1))
 
 

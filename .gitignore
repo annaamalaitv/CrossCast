@@ -3,6 +3,8 @@ data/JAAD/
 data/JAAD_clips/
 outputs/demo/*.mp4
 !outputs/demo/*_clip.mp4
+outputs/e2e_*.json
+outputs/*.log
 __pycache__/
 *.pyc
 .pytest_cache/

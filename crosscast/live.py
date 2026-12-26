@@ -9,7 +9,8 @@ Per frame
        walking  the gap between the ankles oscillates over the window
        gesture  a wrist raised above its shoulder
   4. The trained model returns P(cross within 1-2 s). With the vehicle's speed it also gives
-     the time to reach the person; a warning is raised when P is high and that time is short.
+     the time to reach the person. A warning is raised when P >= 0.8 for at least 0.5 s and
+     the time to reach is at most 3 s (rule chosen in scripts/alert_rule.py).
 
 Usage:
   python -m crosscast.live --video clip.mp4 --out outputs/demo.mp4 --speed 30 \
@@ -80,14 +81,17 @@ def colour(p):
 
 
 class CrossCast:
-    def __init__(self, fps, size, ctx, speed_kmh, thr=0.5, warn_s=3.0):
+    def __init__(self, fps, size, ctx, speed_kmh, thr=0.8, warn_s=3.0, pose_imgsz=1280, local_riders=True, persist_s=0.5):
         bundle = pickle.load(open(os.path.join(ROOT, "outputs", "crosscast_model.pkl"), "rb"))
         self.model, self.cols = bundle["model"], bundle["cols"]
         from ultralytics import YOLO
         self.pose = YOLO(os.path.join(ROOT, "models", "yolo11n-pose.pt"))
         self.det = YOLO(os.path.join(ROOT, "models", "yolo11n.pt"))
         local = os.path.join(ROOT, "models", "chennai_yolo11n.pt")       # two-wheelers, bicycles, autos on Indian roads
-        self.det_local = YOLO(local) if os.path.exists(local) else None
+        self.det_local = YOLO(local) if (local_riders and os.path.exists(local)) else None
+        self.pose_imgsz = pose_imgsz
+        self.persist = max(1, int(round(persist_s * fps)))
+        self.run = defaultdict(int)          # consecutive frames with P >= thr
         self.fps, (self.W, self.H) = fps, size
         self.win = max(5, int(round(0.5 * fps)))
         self.ctx, self.speed, self.thr, self.warn_s = ctx, speed_kmh, thr, warn_s
@@ -106,7 +110,7 @@ class CrossCast:
         if self.i % 5 == 0:
             cols = [light_colour(img, b) for b, c in dets if c == 9]
             self.light = 1 if 1 in cols else (2 if 2 in cols else 0)
-        r = self.pose.track(img, persist=True, tracker="bytetrack.yaml", conf=0.2, imgsz=1280, verbose=False)[0]
+        r = self.pose.track(img, persist=True, tracker="bytetrack.yaml", conf=0.2, imgsz=self.pose_imgsz, verbose=False)[0]
         out = []
         if r.boxes.id is not None and r.keypoints is not None:
             kps, kcs = r.keypoints.xy.cpu().numpy(), r.keypoints.conf.cpu().numpy()
@@ -122,6 +126,8 @@ class CrossCast:
                     continue
                 p, info = self.predict(t)
                 self.prob[tid] = p if tid not in self.prob else 0.6 * p + 0.4 * self.prob[tid]
+                self.run[tid] = self.run[tid] + 1 if self.prob[tid] >= self.thr else 0
+                info["sustained"] = self.run[tid] >= self.persist
                 out.append((tid, box, self.prob[tid], info))
         self.i += 1
         return out
@@ -158,7 +164,7 @@ def draw(img, items, cc, frame_t):
         (tw, tht), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
         cv2.rectangle(img, (x1, y1 - tht - 8), (x1 + tw + 6, y1), c, -1)
         cv2.putText(img, tag, (x1 + 3, y1 - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-        if p >= cc.thr and info.get("ttr_s", 99) <= cc.warn_s:
+        if info.get("sustained") and info.get("ttr_s", 99) <= cc.warn_s:
             warn.append((tid, p, info["ttr_s"]))
     H, W = img.shape[:2]
     cv2.rectangle(img, (0, 0), (W, 44), (25, 25, 25), -1)
@@ -181,6 +187,8 @@ def main():
     ap.add_argument("--start", type=float, default=0.0)
     ap.add_argument("--duration", type=float, default=0.0)
     ap.add_argument("--max-width", type=int, default=1280)
+    ap.add_argument("--pose-imgsz", type=int, default=1280)
+    ap.add_argument("--no-local-riders", action="store_true", help="skip the Chennai two-wheeler detector")
     a = ap.parse_args()
 
     cap = cv2.VideoCapture(a.video)
@@ -191,7 +199,7 @@ def main():
     W, H = int(W0 * sc) // 2 * 2, int(H0 * sc) // 2 * 2
     ctx = dict(intersection=a.intersection, signal=a.signal, designated=a.designated, crosswalk=a.crosswalk,
                lanes=a.lanes, two_way=getattr(a, "two_way"))
-    cc = CrossCast(fps, (W, H), ctx, a.speed)
+    cc = CrossCast(fps, (W, H), ctx, a.speed, pose_imgsz=a.pose_imgsz, local_riders=not a.no_local_riders)
     vw = cv2.VideoWriter(a.out, cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))
     n_max = int(a.duration * fps) if a.duration else None
     log, n = [], 0

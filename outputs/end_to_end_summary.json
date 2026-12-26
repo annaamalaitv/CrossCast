@@ -1,0 +1,78 @@
+{
+ "pedestrians": 72,
+ "crossers": 41,
+ "clips": 40,
+ "auc_peak_probability": 0.782,
+ "operating_points": [
+  {
+   "threshold": 0.5,
+   "sustain_s": 0.1,
+   "crossers_warned_1s": 0.659,
+   "false_alarm_rate": 0.613,
+   "median_lead_s": 2.33
+  },
+  {
+   "threshold": 0.5,
+   "sustain_s": 0.5,
+   "crossers_warned_1s": 0.512,
+   "false_alarm_rate": 0.355,
+   "median_lead_s": 2.8
+  },
+  {
+   "threshold": 0.7,
+   "sustain_s": 0.1,
+   "crossers_warned_1s": 0.585,
+   "false_alarm_rate": 0.516,
+   "median_lead_s": 2.72
+  },
+  {
+   "threshold": 0.7,
+   "sustain_s": 0.5,
+   "crossers_warned_1s": 0.439,
+   "false_alarm_rate": 0.226,
+   "median_lead_s": 2.93
+  },
+  {
+   "threshold": 0.8,
+   "sustain_s": 0.1,
+   "crossers_warned_1s": 0.537,
+   "false_alarm_rate": 0.419,
+   "median_lead_s": 3.03
+  },
+  {
+   "threshold": 0.8,
+   "sustain_s": 0.5,
+   "crossers_warned_1s": 0.415,
+   "false_alarm_rate": 0.194,
+   "median_lead_s": 3.03
+  },
+  {
+   "threshold": 0.9,
+   "sustain_s": 0.1,
+   "crossers_warned_1s": 0.488,
+   "false_alarm_rate": 0.323,
+   "median_lead_s": 3.32
+  },
+  {
+   "threshold": 0.9,
+   "sustain_s": 0.5,
+   "crossers_warned_1s": 0.39,
+   "false_alarm_rate": 0.129,
+   "median_lead_s": 3.12
+  },
+  {
+   "threshold": 0.95,
+   "sustain_s": 0.1,
+   "crossers_warned_1s": 0.439,
+   "false_alarm_rate": 0.194,
+   "median_lead_s": 3.32
+  },
+  {
+   "threshold": 0.95,
+   "sustain_s": 0.5,
+   "crossers_warned_1s": 0.22,
+   "false_alarm_rate": 0.097,
+   "median_lead_s": 3.27
+  }
+ ]
+}

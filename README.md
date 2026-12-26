@@ -4,7 +4,7 @@
 
 Road Safety Hackathon 2027. Theme: protecting two-wheeler riders and pedestrians.
 
-Demo video: [Google Drive link: DEMO_VIDEO_LINK](DEMO_VIDEO_LINK). Pitch deck: [`docs/pdf/pitch_deck.pdf`](docs/pdf/pitch_deck.pdf). Idea submission: [`docs/pdf/idea_submission.pdf`](docs/pdf/idea_submission.pdf).
+Demo video: [Google Drive link: DEMO_VIDEO_LINK](DEMO_VIDEO_LINK). Demo clip (27 s, pipeline output): [`outputs/demo/crosscast_demo_clip.mp4`](outputs/demo/crosscast_demo_clip.mp4). Pitch deck: [`docs/pdf/pitch_deck.pdf`](docs/pdf/pitch_deck.pdf). Idea submission: [`docs/pdf/idea_submission.pdf`](docs/pdf/idea_submission.pdf).
 
 ---
 
@@ -21,7 +21,7 @@ CrossCast is a pedestrian crossing-intention predictor for forward cameras: dash
 1. A pose model detects each pedestrian with 17 body keypoints; a multi-object tracker maintains identities.
 2. For each pedestrian, a 0.5 s window of boxes and keypoints is converted into 28 features in four groups (Section 3).
 3. A gradient-boosted classifier returns P(cross within 1-2 s).
-4. The vehicle's speed and the estimated distance give the time to reach the pedestrian; a warning is raised when the probability is high and that time is short.
+4. The vehicle's speed and the estimated distance give the time to reach the pedestrian; a warning is raised when P ≥ 0.8 for at least 0.5 s and that time is at most 3 s.
 
 The intended users are fleet operators (buses, delivery and ride-hailing vehicles), aftermarket dashcam manufacturers and driver-assistance developers. Aggregated warnings also locate mid-block crossing hotspots for road authorities.
 
@@ -51,7 +51,7 @@ Lateral motion is measured towards the image centre, so the features are mirror-
                                                                                           ▼
                                     28 features ─► gradient-boosted trees ─► P(cross in 1-2 s)
                                                                                           │
-                              vehicle speed + distance ─► time to reach ─► warning if P ≥ 0.5 and time ≤ 3 s
+                              vehicle speed + distance ─► time to reach ─► warning if P ≥ 0.8 for 0.5 s and time ≤ 3 s
 ```
 
 At run time the attention cues are estimated from keypoints: *looking* when the nose and both eyes are visible (face turned towards the camera), *walking* when the gap between the ankles oscillates over the window, *gesture* when a wrist is raised above its shoulder. People whose box sits on a bicycle or motorcycle in at least 30% of their frames are treated as riders and excluded.
@@ -66,6 +66,8 @@ pip install -r requirements.txt
 bash scripts/get_data.sh                 # PIE and JAAD annotations from GitHub, databases built locally
 python -m crosscast.train                # trains, evaluates, writes outputs/metrics.json and the model
 python -m pytest -q                      # 8 tests
+python scripts/validate_cues.py          # needs JAAD clips in data/JAAD_clips
+python scripts/eval_end_to_end.py && python scripts/alert_rule.py
 python scripts/figures.py                # docs/img/*.png
 ```
 
@@ -136,19 +138,43 @@ The shipped model is trained on both datasets. Cross-dataset transfer is the kno
 
 ![importance](docs/img/importance.png)
 
+![demo](docs/img/demo_jaad.png)
+
 Permutation importance on the PIE test set: lateral motion towards the road centre, a visible red light, looming, a designated crossing, and position relative to the road centre.
 
 ### 6.5 Run-time cue estimation
 
-`scripts/validate_cues.py` compares the keypoint-based estimates of *looking* and *walking* with JAAD's human labels on test pedestrians. Results: see `outputs/cue_validation.json` (CUE_VALIDATION).
+`scripts/validate_cues.py` compares the keypoint-based estimates with JAAD's human labels on 30 test pedestrians.
 
-### 6.6 Tests
+| Cue | Samples | Agreement | Recall | Specificity |
+|---|---|---|---|---|
+| Looking towards the vehicle (nose and both eyes visible) | 426 frames | 0.815 | 0.720 | 0.837 |
+| Walking (ankle-gap oscillation over 0.5 s) | 25 windows | 0.680 | 0.684 | 0.667 |
+
+The looking estimate is usable as it stands. The walking estimate is weak because the ankles are often out of view; when they are, the pipeline falls back on box motion.
+
+### 6.6 End-to-end on video (JAAD test clips)
+
+`scripts/eval_end_to_end.py` runs the complete run-time pipeline (pose detector, tracker, keypoint cues, live features, model) on JAAD test clips at 10 fps and matches each labelled pedestrian to a track. Only crossers whose crossing begins on camera are scored, so that a warning can be compared with the onset. Sample: 40 clips, 72 pedestrians, 41 crossers.
+
+The peak probability separates crossers from non-crossers with **AUC 0.782 per pedestrian**, the same as the annotation-based JAAD result (0.779): estimating the cues at run time costs little, and the limit is generalisation to new cities. `scripts/alert_rule.py` gives the operating points of the warning rule (P above a threshold for a sustained time):
+
+| Rule | Crossers warned ≥ 1 s ahead | Median lead | Non-crossers warned (false alarms) |
+|---|---|---|---|
+| P ≥ 0.5, any frame | 66% | 2.3 s | 61% |
+| P ≥ 0.7, sustained 0.5 s | 44% | 2.9 s | 23% |
+| **P ≥ 0.8, sustained 0.5 s (default)** | **42%** | **3.0 s** | **19%** |
+| P ≥ 0.9, sustained 0.5 s | 39% | 3.1 s | 13% |
+
+The non-crossers in JAAD are pedestrians who stand at the kerb and interact with the vehicle, the hardest negatives; a false-alarm rate measured on all roadside pedestrians would be lower. The current prototype warns early when it warns, but misses more than half of the crossings at a tolerable false-alarm rate. Training on Indian data and on more cities is the main lever (Section 6.8).
+
+### 6.7 Tests
 
 `tests/test_crosscast.py`: benchmark windowing, exclusion of vehicle-speed features, mirror invariance between left- and right-hand traffic, distance monotonic in box height, label balance, pose cues, rider filter, traffic-light colour.
 
-### 6.7 Limitations
+### 6.8 Limitations
 
-- Scene and attention inputs in the benchmark results are annotations; at run time they are estimated, and the estimates are less accurate (Section 6.5).
+- Scene and attention inputs in the benchmark results are annotations; at run time they are estimated (Section 6.5). End to end, the prototype warns at least 1 s ahead for 42% of crossers at a 19% false-alarm rate on kerbside non-crossers (Section 6.6).
 - Training data come from Canada, the United States and Europe. Indian traffic differs in density, two-wheeler share and the absence of crossings; IDD-PeD (IIIT Hyderabad, 2025) reports a drop of up to 15% for state-of-the-art intention models on Indian roads. Training on IDD-PeD is the first next step.
 - Night-time footage is under-represented in both datasets.
 - The distance estimate assumes adult stature and a fixed field of view.
@@ -156,6 +182,7 @@ Permutation importance on the PIE test set: lateral motion towards the road cent
 ## 7. Demo and pitch links
 
 - Demo video (2 min): [Google Drive link: DEMO_VIDEO_LINK](DEMO_VIDEO_LINK)
+- Pipeline output on two unseen JAAD clips (warnings 2.0 s and 2.1 s before the crossing) and on Chennai footage: [`outputs/demo/crosscast_demo_clip.mp4`](outputs/demo/crosscast_demo_clip.mp4)
 - Pitch deck: [`docs/pdf/pitch_deck.pdf`](docs/pdf/pitch_deck.pdf)
 - Idea submission: [`docs/pdf/idea_submission.pdf`](docs/pdf/idea_submission.pdf)
 

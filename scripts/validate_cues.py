@@ -40,6 +40,8 @@ def main():
     for vid, pid in peds:
         if n_used >= a.max_peds:
             break
+        if n_used and n_used % 5 == 0:
+            print("pedestrians", n_used, flush=True)
         path = os.path.join(a.clips, f"{vid}.mp4")
         if not os.path.exists(path):
             continue
@@ -50,14 +52,14 @@ def main():
         cap = cv2.VideoCapture(path)
         sx, sy = cap.get(3) / db[vid]["width"], cap.get(4) / db[vid]["height"]
         bb = [[b[0] * sx, b[1] * sy, b[2] * sx, b[3] * sy] for b in bb]
-        starts = np.linspace(0, len(fr) - 16, num=min(4, len(fr) // 16), dtype=int)
+        starts = np.linspace(0, len(fr) - 16, num=min(2, len(fr) // 16), dtype=int)
         for s in starts:
             spreads, hs, looks = [], [], []
             for k in range(s, s + 16):
                 cap.set(cv2.CAP_PROP_POS_FRAMES, fr[k]); ok, img = cap.read()
                 if not ok:
                     break
-                r = pose(img, conf=0.2, imgsz=1280, verbose=False)[0]
+                r = pose(img, conf=0.2, imgsz=960, verbose=False)[0]
                 best, kb = 0, None
                 for i, box in enumerate(r.boxes.xyxy.tolist()):
                     o = iou(box, bb[k])

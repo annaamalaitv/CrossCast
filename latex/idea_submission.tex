@@ -1,0 +1,108 @@
+% CrossCast - Road Safety Hackathon 2027, Card 01 (Idea Submission)
+% Build: latexmk -pdf -outdir=../docs/pdf idea_submission.tex
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,margin=17mm,top=15mm,bottom=16mm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../docs/img/}}
+
+\titleformat{\section}{\normalfont\bfseries\large}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.1ex plus .3ex}{0.5ex}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45ex}
+\setlist{nosep,leftmargin=1.4em}
+\pagestyle{plain}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries CrossCast: Predicting a Pedestrian's Crossing\\[0.3ex]
+1--2 Seconds Before It Happens}\\[1.2ex]
+{\itshape Road Safety Hackathon 2027, Card 01 (Idea Submission). Theme: protecting two-wheeler riders and pedestrians.}\\
+{\itshape Annaamalai, B.Arch, Indian Institute of Technology Kharagpur (micro-specialisation in AI and Applications)}\\[0.6ex]
+\href{https://github.com/annaamalaitv/CrossCast}{\small\texttt{github.com/annaamalaitv/CrossCast}}
+\end{center}
+
+\vspace{-0.6ex}
+\begin{quote}\small
+\textbf{Abstract.} Driver-assistance systems react to a pedestrian once the pedestrian is in the vehicle's path, when the remaining time is often shorter than the time needed to stop. We propose CrossCast, a classifier that estimates, from a 0.5\,s observation by a forward-facing camera, the probability that a roadside pedestrian will cross in front of the vehicle within the next 1--2\,s. Its 28 features describe the pedestrian's motion, distance, scene and attention cues, all computable at run time from a pose model, an object detector and a map. On the held-out test set of the PIE benchmark (636 pedestrians) it reaches accuracy 0.904, AUC 0.958 and F1 0.837; trained jointly on PIE and JAAD it reaches AUC 0.966 on PIE and 0.779 on JAAD, the harder cross-country benchmark. Run end to end on unseen video (40 JAAD clips, 72 pedestrians), the pipeline separates crossers from non-crossers with AUC 0.782; at its default rule it warns at least 1\,s ahead for 42\% of crossers, with a median lead of 3.0\,s, at a 19\% false-alarm rate on kerbside non-crossers.
+\end{quote}
+\vspace{-1ex}
+
+\section{Theme}
+Protecting two-wheeler riders and pedestrians. The road users at risk are pedestrians who cross away from controlled crossings; the intervention is an early warning to the driver of the approaching vehicle.
+
+\section{Problem definition}
+Pedestrians accounted for 20.6\% of road deaths in India in 2024. A large share of these collisions occur when a pedestrian steps into the carriageway mid-block or at an uncontrolled junction, and the driver has less than the perception-reaction time (about 1.5\,s) to respond. Current systems detect a pedestrian already in the vehicle's path. No low-cost system available to Indian fleets predicts the crossing before it begins.
+
+\textbf{Problem statement.} Given a 0.5\,s observation of a pedestrian from a forward-facing camera, estimate the probability $P$ that the pedestrian will cross in front of the vehicle within the following 1--2\,s, using only signals observable at run time.
+
+\section{Road users and place}
+The users protected are pedestrians at the roadside of urban and peri-urban roads, in particular at mid-block locations, bus stops and uncontrolled junctions. The system is mounted in buses, delivery and ride-hailing vehicles, trucks and private cars, through a dashcam or a phone on the dashboard.
+
+\section{Proposed solution}
+A pose model (YOLO11n-pose) detects each pedestrian with 17 body keypoints and a tracker (ByteTrack) maintains identities. For each pedestrian, the last 0.5\,s of boxes and keypoints is converted into features in four groups, which operationalise the observable precursors of a crossing decision identified in research on gap acceptance and driver--pedestrian communication:
+\begin{itemize}
+\item \textit{Motion}: distance from the road centre in the image, lateral velocity towards the road centre, looming (relative growth of the box per second), vertical motion, jitter, occlusion. Lateral motion is measured towards the image centre, so the features are mirror-invariant between left- and right-hand traffic.
+\item \textit{Distance}: $d = f\,h_{\mathrm{p}}/h_{\mathrm{px}}$ from box height, with focal length $f$ and stature $h_{\mathrm{p}} = 1.7$\,m.
+\item \textit{Scene}: crosswalk, pedestrian sign, traffic-light state (detector and colour); junction, signal, designated crossing, lanes and direction (map).
+\item \textit{Attention cues}: looking towards the vehicle (nose and both eyes visible), walking versus standing (oscillation of the ankle gap), starting to walk, hand gesture.
+\end{itemize}
+A gradient-boosted classifier returns $P$. The vehicle's speed $v$ is \emph{not} an input: with $v$ alone the classifier reaches AUC 0.92 on PIE because the human driver slows down when they see the pedestrian, so a model using $v$ learns the driver's reaction and fails when the driver has not seen the pedestrian. Speed is used only for the time to reach the pedestrian, $t = d/v$; a warning is raised when $P \geq 0.8$ for at least 0.5\,s and $t \leq 3$\,s.
+
+\section{Novelty}
+\begin{enumerate}
+\item The model predicts the crossing 1--2\,s before it begins, where current driver assistance reacts once the pedestrian is in the path.
+\item It runs on a single forward camera and a laptop-class CPU, with no LiDAR, stereo or vehicle bus connection, so it can be retrofitted to existing Indian fleets through a dashcam or phone.
+\item Attention cues are estimated from body keypoints at run time instead of being hand-labelled, and the features are mirror-invariant for left-hand traffic.
+\item The ego-speed exclusion is explicit and quantified, which avoids a failure mode present in benchmark models that use vehicle speed as an input.
+\end{enumerate}
+
+\section{Road safety impact}
+A warning 1.5\,s before the pedestrian enters the carriageway gives the driver the perception-reaction time that is otherwise lost. At 40\,km/h a vehicle covers 16.7\,m in 1.5\,s, close to its braking distance on a dry road, so the warning converts a late detection into a stop or a substantial reduction in impact speed. Impact is measured by (i) the share of crossers warned at least 1\,s ahead (42\% in the end-to-end test), (ii) the median lead time (3.0\,s), (iii) false alarms per hour of driving, and in deployment (iv) harsh-braking events and pedestrian near-misses per 1,000\,km for equipped versus unequipped fleet vehicles. Aggregated warnings also locate mid-block crossing hotspots for road authorities.
+
+\section{Evidence}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Evaluation & Accuracy & AUC & F1 \\
+\midrule
+PIE test, motion and distance only & 0.886 & 0.927 & 0.801 \\
+PIE test, + scene and map & 0.897 & 0.953 & 0.823 \\
+PIE test, all features (CrossCast) & \textbf{0.904} & \textbf{0.958} & \textbf{0.837} \\
+PIE + JAAD training, PIE test & 0.908 & 0.966 & 0.843 \\
+PIE + JAAD training, JAAD test & 0.746 & 0.779 & 0.819 \\
+\bottomrule
+\end{tabular}
+\caption{Benchmark protocol of Kotseruba et al.\ (2021): 16-frame observation, event 30--60 frames ahead. Scene and attention inputs are dataset annotations in this table; run-time estimates are evaluated separately below.}
+\label{tab:res}
+\end{table}
+\vspace{-2.5ex}
+AUC falls from 0.986 at 0.5--1\,s ahead to 0.928 at 2--3\,s. The most important features are lateral motion towards the road centre, a visible red light, looming and a designated crossing. For reference, published results on the JAAD behaviour split range from AUC 0.54--0.58 for recurrent baselines to 0.70 for a recent attention model, although inputs differ. Keypoint-based cues agree with JAAD's human labels in 81.5\% of frames for \textit{looking} and 68\% of windows for \textit{walking}.
+
+\textbf{End to end on video.} On 40 unseen JAAD clips (72 pedestrians, 41 crossers whose crossing begins on camera), the full run-time pipeline gives AUC 0.782 per pedestrian, equal to the annotation-based JAAD result, so run-time estimation of the cues costs little. With the rule $P \geq 0.8$ sustained for 0.5\,s, 42\% of crossers are warned at least 1\,s ahead (median lead 3.0\,s) and 19\% of kerbside non-crossers trigger a warning; with $P \geq 0.9$ the figures are 39\% and 13\%. The prototype therefore warns early when it warns but misses more than half of the crossings; generalisation to new cities is the limiting factor.
+
+\section{Feasibility}
+The intended deployers are bus operators (MTC Chennai and other state transport undertakings), delivery and ride-hailing fleets, dashcam manufacturers and driver-assistance suppliers. The software is open and runs on a laptop CPU; deployment needs a forward camera, which most fleet vehicles already carry. The training data come from Canada, the United States and Europe; the first step is retraining on IDD-PeD, an Indian pedestrian-intention dataset (IIIT Hyderabad, 2025), followed by a pilot on one bus route with warnings logged but not shown, to measure lead time and false alarms before drivers see them.
+
+{\small
+\renewcommand{\refname}{References}
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+\bibitem{bench} Kotseruba, I., Rasouli, A. and Tsotsos, J.K. (2021). Benchmark for evaluating pedestrian action prediction. \textit{WACV}.
+\bibitem{pie} Rasouli, A., Kotseruba, I., Kunic, T. and Tsotsos, J.K. (2019). PIE: a large-scale dataset and models for pedestrian intention estimation and trajectory prediction. \textit{ICCV}.
+\bibitem{jaad} Rasouli, A., Kotseruba, I. and Tsotsos, J.K. (2017). Are they going to cross? A benchmark dataset and baseline for pedestrian crosswalk behavior. \textit{ICCV Workshops}.
+\bibitem{idd} Bokkasam, R., Gangisetty, S., Hafez, A.H.A. and Jawahar, C.V. (2025). Pedestrian intention and trajectory prediction in unstructured traffic using IDD-PeD. \textit{ICRA}.
+\end{thebibliography}}
+
+\end{document}
